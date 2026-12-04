@@ -97,6 +97,19 @@ await t('間違い: 偽物の形・違う向きでは入らず、3秒減って�
   await p.context().close()
 })
 
+await t('回す向き: ボタンを押すと輪が出て、押している間は薄く出る', async () => {
+  const p = await openPage(browser, URL0, SIZES[1])
+  await tapEl(p, '#go'); await wait(400)
+  const ci = await G(p, () => window.__g.correctTile()), c = await G(p, k => window.__g.tileXY(k), ci); await tap(p, c.x, c.y); await wait(400)
+  expect(!(await G(p, () => window.__g.ringVisible())), '最初から輪が出ている')
+  await tapEl(p, '#rY'); await wait(150)
+  expect(await G(p, () => window.__g.ringVisible()), '回した直後に輪が出ない')
+  await wait(1500)
+  expect(!(await G(p, () => window.__g.ringVisible())), '輪が消えない')
+  await p.screenshot({ path: ROOT + '/shots/g-08-ring-clean.png' })
+  await p.context().close()
+})
+
 await t('時間切れ → 結果 → もういちど', async () => {
   const p = await openPage(browser, URL0, SIZES[1])
   await tapEl(p, '#go'); await wait(400)

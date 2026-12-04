@@ -8,7 +8,7 @@ const TR = (x, y, z, w, h, d, c) => ({ t: 'tri', p: [x, y, z], s: [w, h, d], c }
 const pig = () => {
   const P = '#f3a9bb', P2 = '#e48ca3', K = '#2a2326'
   return {
-    id: 'pig', name: 'ぶた', view: { az: 38, el: 14 }, tol: 4, manual: [],
+    id: 'pig', name: 'ぶた', view: { az: 38, el: 14 }, tol: 6, manual: [],
     pieces: [
       { id: 'body', parts: [B(0, 1.3, 0, 3.2, 1.8, 2.2, P)] },
       { id: 'legFL', parts: [B(1.05, 0.4, 0.7, 0.65, 0.8, 0.65, P2)] },
@@ -27,7 +27,7 @@ const house = () => {
   const wall = '#f3e6c4', roof = '#c4553b', th = 0.5, hw = 2.35, rise = 1.3
   const L = Math.hypot(hw, rise), ang = Math.atan2(rise, hw)
   return {
-    id: 'house', name: 'いえ', view: { az: -32, el: 24 }, tol: 3.5, manual: [],
+    id: 'house', name: 'いえ', view: { az: -32, el: 24 }, tol: 5, manual: [],
     pieces: [
       { id: 'grass', parts: [B(0, 0.12, 0, 5.4, 0.24, 4.0, '#86b866')] },
       { id: 'walls', parts: [B(0, 1.3, 0, 4, 2.2, 3, wall)] },
@@ -46,7 +46,7 @@ const burger = () => {
   const sp = [[-0.7, 1.55, 0.2], [0.5, 1.6, -0.5], [0.8, 1.35, 0.9], [-0.2, 1.65, -0.2], [-1.1, 1.2, -0.6], [0.1, 1.3, 1.25], [1.15, 1.1, -0.3], [-0.6, 1.25, 1.0]]
   for (const [x, y, z] of sp) seeds.push(B(x, y, z, 0.28, 0.1, 0.16, '#f6ecd0', [0.3, x, 0]))
   return {
-    id: 'burger', name: 'ハンバーガー', view: { az: 24, el: 20 }, tol: 3.5, manual: ['cheese', 'tomato', 'top'],
+    id: 'burger', name: 'ハンバーガー', view: { az: 24, el: 20 }, tol: 5, manual: ['cheese', 'tomato', 'top'],
     pieces: [
       { id: 'bottom', parts: [CY(0, 0.35, 0, 1.9, 0.7, '#d0924c')] },
       { id: 'patty', parts: [CY(0, 0.95, 0, 2.0, 0.55, '#5a3320')] },

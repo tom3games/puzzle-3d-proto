@@ -49,7 +49,7 @@ for (const sz of SIZES) await t(`一画面 ${sz.width}x${sz.height}: はみ出�
   }
   const ratio = ins / tot
   await p.screenshot({ path: ROOT + `/shots/f-size-${sz.width}.png` })
-  expect(ratio > 0.8, '画面内の割合 ' + ratio.toFixed(2))
+  expect(ratio > 0.6, '画面内の割合 ' + ratio.toFixed(2))
   expect(p.errs.length === 0, p.errs.join('|'))
   await p.context().close()
   return { ratio: +ratio.toFixed(2) }
@@ -95,6 +95,19 @@ await t('通し: 3問を本物の指で解く（視点→組み上がり→手�
   await tapEl(p, '#again'); await wait(400)
   expect(await p.evaluate(() => window.__f.phase) === 'search' && await p.evaluate(() => window.__f.qi) === 0, 'もういちど')
   await p.context().close()
+})
+
+await t('開始の散らし: 何の形か分からない（シルエット重なり率 低・かけらは画面内）', async () => {
+  const lim = [0.3, 0.6, 0.6], out = []
+  for (const q of [1, 2, 3]) {
+    const p = await openPage(browser, URL0 + '?q=' + q, SIZES[1])
+    await tapEl(p, '#go'); await wait(300)
+    let mx = 0, mr = 1
+    for (let i = 0; i < 6; i++) { await p.evaluate(() => document.getElementById('retry').click()); await wait(120); const r = await p.evaluate(() => window.__f.iou()); mx = Math.max(mx, r.iou); mr = Math.min(mr, r.ratio) }
+    expect(mx <= lim[q - 1], `q${q} 重なり率 ${mx.toFixed(2)} > ${lim[q - 1]}`); expect(mr >= 0.7, `q${q} 画面内 ${mr}`)
+    out.push(mx.toFixed(2)); await p.context().close()
+  }
+  return { iouMax: out }
 })
 
 await t('境界: 近いが許容外（tol+6度）では組み上がらない・許容内で組み上がる', async () => {

@@ -33,7 +33,12 @@ function resolve(urlPath) {
 
 const PORT = Number(process.env.PORT ?? 5310)
 
+let DBG = '{}'
 createServer(async (req, res) => {
+  if (req.url.startsWith('/__dbg')) {
+    if (req.method === 'POST') { let b = ''; req.on('data', c => (b += c)); req.on('end', () => { DBG = b; res.writeHead(204).end() }); return }
+    res.writeHead(200, { 'content-type': 'application/json' }).end(DBG); return
+  }
   const file = resolve(req.url)
   if (!file) { res.writeHead(400).end('bad path'); return }
   try {

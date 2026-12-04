@@ -35,6 +35,44 @@ function setRot(group, A) {
   group.quaternion.setFromRotationMatrix(m)
 }
 
+// ---- 回す向きの輪（ボタンを押している間と、回した直後に、かけらの周りに出す）----
+const AXCOL = { Y: 0xe0623a, X: 0x2f8fbf, Z: 0x7a56c9 }
+const ringMats = {}
+function mkRing(kind, rad) {
+  const g = new THREE.Group(), col = AXCOL[kind]
+  const m = ringMats[kind] || (ringMats[kind] = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0, depthTest: false }))
+  const pts = []; for (let a = 25; a <= 300; a += 5) pts.push(new THREE.Vector3(Math.cos(a * D2R) * rad, Math.sin(a * D2R) * rad, 0))
+  const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 60, 0.11, 6), m); tube.renderOrder = 10
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.7, 12), m); cone.renderOrder = 10
+  const a = 300 * D2R; cone.position.set(Math.cos(a) * rad, Math.sin(a) * rad, 0)
+  const tan = new THREE.Vector3(-Math.sin(a), Math.cos(a), 0)
+  cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tan)
+  g.add(tube, cone); g.visible = false; return g
+}
+let ring = null   // { kind, group, op }
+function showRing(kind, op, fade) {
+  if (!M || !M.piece) return
+  if (!ring || ring.kind !== kind || ring.pid !== M.piece) {
+    if (ring) M.inner.remove(ring.group)
+    ring = { kind, group: mkRing(kind, M.piece.c.rad * 1.0 + 0.6), pid: M.piece }
+    M.inner.add(ring.group)
+  }
+  const a = new THREE.Vector3(...axisFor(kind))
+  // 輪の面を少しカメラへ傾け、軸が画面と平行でも細い線にならないようにする（回す軸そのものは変えない）
+  const toCam = M.inner.worldToLocal(st.camera.position.clone()).sub(ring.group.position).normalize()
+  const sgn = Math.sign(a.dot(toCam)) || 1
+  const n = a.clone().multiplyScalar(Math.cos(0.65) * sgn).addScaledVector(toCam, Math.sin(0.65)).normalize().multiplyScalar(sgn)
+  ring.group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n)
+  ring.hold = op; ring.fade = fade ? 1 : 0; ring.op = op
+}
+function updRing(dt) {
+  if (!ring || !M || !M.piece) return
+  const g = ring.group, p = M.piece
+  const v = mulV(p.c.R, p.c.cen); g.position.copy(p.group.position).add(new THREE.Vector3(v[0], v[1], v[2]))
+  if (ring.fade > 0) { ring.fade -= dt / 0.9; ring.op = Math.max(ring.hold * ring.fade, ring.holding ? 0.55 : 0) } else if (!ring.holding) ring.op = 0
+  ringMats[ring.kind].opacity = ring.op; g.visible = ring.op > 0.01
+}
+
 // ---- 問題を作る ----
 let modelG = null, tiles = []
 const tileEls = [...document.querySelectorAll('.tile')]
@@ -133,7 +171,7 @@ function selectCand(k) {
   M.piece = { group: g, c, q: g.quaternion.clone(), anim: null }
   g.scale.setScalar(0.01); M.piece.anim = { t: 0, dur: 0.22, grow: true }
   setRotEnabled(true)
-  setMsg('回して向きを合わせ、つかんで穴へ')
+  setMsg('ボタンの色の輪が、回る向き。合わせたらつかんで穴へ')
 }
 function axisFor(kind) {
   if (kind === 'Y') return [0, 1, 0]
@@ -153,6 +191,7 @@ function pressRot(kind) {
   const g = M.piece.group, q0 = g.quaternion.clone()
   setRot(g, c.R); M.piece.q = g.quaternion.clone(); g.quaternion.copy(q0)
   updateTile(c)
+  showRing(kind, 0.95, true)
 }
 const matches = c => norm(c.cells.map(v => mulV(c.R, v))) === M.holeKey
 
@@ -161,6 +200,7 @@ const cv = $('cv'); let drag = null
 function pieceWorld() { return M.inner.localToWorld(M.piece.group.position.clone()) }
 function pieceCen(c, g) { const v = mulV(c.R, c.cen); return M.inner.localToWorld(g.position.clone().add(new THREE.Vector3(...v))) }
 cv.addEventListener('pointerdown', e => {
+  if (drag && performance.now() - (drag.tm || drag.t0 || 0) > 500) drag = null   // 指が離れた通知が来なかった時の保険（iOS）
   if (drag || S.phase !== 'play') return
   Snd.init(); cv.setPointerCapture(e.pointerId)
   let hit = false
@@ -173,14 +213,14 @@ cv.addEventListener('pointerdown', e => {
     const dir = new THREE.Vector3(); st.camera.getWorldDirection(dir)
     const pw = pieceWorld(), plane = new THREE.Plane().setFromNormalAndCoplanarPoint(dir, pw)
     const pt = new THREE.Vector3(); st.ray(e.clientX, e.clientY).ray.intersectPlane(plane, pt)
-    drag = { id: e.pointerId, mode: 'piece', plane, off: pw.clone().sub(pt) }
+    drag = { t0: performance.now(), id: e.pointerId, mode: 'piece', plane, off: pw.clone().sub(pt) }
     M.piece.anim = null; M.piece.group.scale.setScalar(1.06); Snd.play('tap', { vol: 0.5 })
-  } else { drag = { id: e.pointerId, mode: 'orbit', x: e.clientX, y: e.clientY }; orbit.stop() }
+  } else { drag = { t0: performance.now(), id: e.pointerId, mode: 'orbit', x: e.clientX, y: e.clientY }; orbit.stop() }
 })
 cv.addEventListener('pointermove', e => {
   if (!drag || drag.id !== e.pointerId) return
   if (drag.mode === 'orbit') { orbit.drag(e.clientX - drag.x, e.clientY - drag.y); drag.x = e.clientX; drag.y = e.clientY; drag.tm = performance.now() }
-  else if (M.piece) { const pt = new THREE.Vector3(); if (st.ray(e.clientX, e.clientY).ray.intersectPlane(drag.plane, pt)) M.piece.group.position.copy(M.inner.worldToLocal(pt.add(drag.off))) }
+  else if (M.piece) { const pt = new THREE.Vector3(); if (st.ray(e.clientX, e.clientY).ray.intersectPlane(drag.plane, pt)) M.piece.group.position.copy(M.inner.worldToLocal(pt.add(drag.off))); drag.tm = performance.now() }
 })
 function release(e) {
   if (!drag || drag.id !== e.pointerId) return
@@ -232,7 +272,7 @@ function frame(now) {
     const p = M.piece
     if (S.phase === 'play') {
       orbit.step()
-      S.time -= dt
+      if (!new URLSearchParams(location.search).has('slow')) S.time -= dt
       const tt = M.def.time
       $('timer').style.transform = `scaleX(${clamp(S.time / tt, 0, 1)})`; $('timer').classList.toggle('low', S.time < 4)
       updHud()
@@ -242,6 +282,7 @@ function frame(now) {
       else if (S.qi + 1 < G_MODELS.length) loadQ(S.qi + 1)
       else if (S.phase !== 'over') { S.phase = 'over'; $('resH').textContent = 'ぜんぶ組み上がった'; $('resP').textContent = `${S.solved} / ${G_MODELS.length} 問せいかい\nまちがい ${S.mistakes} 回`; $('resP').style.whiteSpace = 'pre'; $('result').hidden = false }
     }
+    updRing(dt)
     if (p) {
       const a = p.anim
       if (a) {
@@ -264,7 +305,15 @@ function frame(now) {
   requestAnimationFrame(frame)
 }
 tileEls.forEach((e, k) => e.addEventListener('click', () => selectCand(k)))
-;['X', 'Y', 'Z'].forEach(k => $('r' + k).addEventListener('click', () => pressRot(k)))
+const RC = { X: '#2f8fbf', Y: '#e0623a', Z: '#7a56c9' }
+;['X', 'Y', 'Z'].forEach(k => {
+  const b = $('r' + k)
+  b.style.borderBottom = '5px solid ' + RC[k]
+  b.addEventListener('click', () => pressRot(k))
+  b.addEventListener('pointerdown', () => { if (!M || !M.piece || S.phase !== 'play') return; showRing(k, 0.55, false); ring.holding = true; ring.op = 0.55 })
+  const off = () => { if (ring && ring.kind === k) { ring.holding = false } }
+  b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off)
+})
 $('go').onclick = () => { Snd.init(); $('start').hidden = true; S.solved = S.mistakes = S.run = 0; loadQ(clamp((+new URLSearchParams(location.search).get('q') || 1) - 1, 0, G_MODELS.length - 1)) }
 $('again').onclick = () => { $('result').hidden = true; S.solved = S.mistakes = S.run = 0; loadQ(0) }
 $('mute').onclick = () => { Snd.setMute(!Snd.muted); $('mute').style.textDecoration = Snd.muted ? 'line-through' : 'underline' }
@@ -291,6 +340,7 @@ window.__g = {
   cam: () => ({ az: orbit.az, el: orbit.el }),
 }
 const DBG = new URLSearchParams(location.search).has('dbg'); let dbgEl = null
-setInterval(() => { if (!DBG) return; if (!dbgEl) { dbgEl = document.createElement('div'); dbgEl.style.cssText = 'position:fixed;left:0;top:60%;z-index:99;font:10px monospace;background:#fffc;color:#000;pointer-events:none;max-width:100%;word-break:break-all'; document.body.appendChild(dbgEl) } try { if (!M) { dbgEl.textContent = 'menu'; return } dbgEl.textContent = JSON.stringify({w:innerWidth,h:innerHeight,ph:window.__g.phase,t:+window.__g.time().toFixed(1),tiles:[0,1,2].map(k=>window.__g.tileXY(k)),ok:window.__g.correctTile(),hole:window.__g.holeXY(),piece:window.__g.pieceXY&&M&&M.piece?window.__g.pieceXY():0,plan:M&&M.piece?window.__g.plan():0}) } catch (e) { dbgEl.textContent = String(e) } }, 400)
+setInterval(() => { if (!DBG) return; if (!dbgEl) { dbgEl = document.createElement('div'); dbgEl.style.cssText = 'position:fixed;left:0;top:60%;z-index:99;font:10px monospace;background:#fffc;color:#000;pointer-events:none;max-width:100%;word-break:break-all'; document.body.appendChild(dbgEl) } try { if (!M) { dbgEl.textContent = 'menu'; return } dbgEl.textContent = JSON.stringify({sid:new URLSearchParams(location.search).get('sid'),w:innerWidth,h:innerHeight,ph:window.__g.phase,t:+window.__g.time().toFixed(1),tiles:[0,1,2].map(k=>window.__g.tileXY(k)),ok:window.__g.correctTile(),hole:window.__g.holeXY(),piece:window.__g.pieceXY&&M&&M.piece?window.__g.pieceXY():0,plan:M&&M.piece?window.__g.plan():0}); fetch('/__dbg', { method: 'POST', body: dbgEl.textContent }).catch(() => {}) } catch (e) { dbgEl.textContent = String(e) } }, 300)
+window.__g.ringVisible = () => !!ring && ring.group.visible
 window.__gReady = true
 requestAnimationFrame(frame)
