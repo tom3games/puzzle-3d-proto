@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ja"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="robots" content="noindex"><link rel="icon" href="data:,">
+<title>G 最後の1ピース</title>
+<link rel="stylesheet" href="../style.css?v=1">
+<style>
+#view{top:calc(env(safe-area-inset-top) + 76px);bottom:calc(env(safe-area-inset-bottom) + 196px)}
+#timerW{position:fixed;left:14px;right:14px;top:calc(env(safe-area-inset-top) + 66px);height:6px;border-radius:3px;background:rgba(43,42,38,.14);z-index:5;overflow:hidden}
+#timer{height:100%;width:100%;background:var(--ink);transform-origin:left;transition:background .2s}
+#timer.low{background:var(--red)}
+#sec{font-size:26px;font-weight:800;letter-spacing:.04em;line-height:1}
+#streak{font-size:13px;color:var(--ink2)}
+.dock{position:fixed;left:0;right:0;bottom:0;padding:0 12px calc(env(safe-area-inset-bottom) + 10px);z-index:6;display:flex;flex-direction:column;gap:8px}
+.rots{display:flex;gap:8px}
+.rot{flex:1;pointer-events:auto;min-height:46px;border:2px solid var(--ink);background:rgba(255,255,255,.4);color:var(--ink);font:inherit;font-size:14px;font-weight:700;border-radius:10px;letter-spacing:.04em}
+.rot:active{background:var(--ink);color:#fff}
+.rot:disabled{opacity:.35}
+.tiles{display:flex;gap:8px}
+.tile{flex:1;aspect-ratio:1/0.82;max-height:104px;pointer-events:auto;border:2px solid rgba(43,42,38,.5);background:rgba(255,255,255,.08);border-radius:10px;padding:0}
+.tile.sel{border-color:var(--red);border-width:3px;background:rgba(255,255,255,.1)}
+.tile.used{opacity:.4}
+.msg{bottom:calc(env(safe-area-inset-bottom) + 190px)}
+#stampBox{top:calc(env(safe-area-inset-top) + 96px)}
+.hdr{display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center}
+</style>
+</head><body>
+<div id="app">
+ <canvas id="cv"></canvas>
+ <div id="view"></div>
+ <div class="top"><div class="tag" id="tag"></div><div class="hdr"><span id="sec">0</span><span id="streak"></span></div><div><button class="mini" id="mute">音</button></div></div>
+ <div id="timerW"><div id="timer"></div></div>
+ <div class="over" id="stampBox" hidden><span class="stamp" id="stamp">ぴたっ</span></div>
+ <div class="msg" id="msg"></div>
+ <div class="dock">
+  <div class="rots"><button class="rot" id="rY">よこ回し</button><button class="rot" id="rX">たて回し</button><button class="rot" id="rZ">ななめ回し</button></div>
+  <div class="tiles"><button class="tile" data-i="0"></button><button class="tile" data-i="1"></button><button class="tile" data-i="2"></button></div>
+ </div>
+ <div class="ov" id="start"><h1>最後の<br>1ピース</h1><p>ほぼ完成した立体に、穴がひとつ。<br>下の3つから正しい形を選ぶ。<br>回して向きを合わせ、つかんで穴へ。</p><button class="btn" id="go">はじめる</button></div>
+ <div class="ov" id="result" hidden><h1 id="resH">時間切れ</h1><p id="resP"></p><button class="btn" id="again">もういちど</button></div>
+</div>
+<script src="../sfx.js?v=1"></script>
+<script type="importmap">{"imports":{"three":"../vendor/three.module.js"}}</script>
+<script type="module" src="game.js?v=1"></script>
+</body></html>

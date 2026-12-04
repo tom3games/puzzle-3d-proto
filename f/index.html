@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ja"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="robots" content="noindex"><link rel="icon" href="data:,">
+<title>F 視点で組み上がる</title>
+<link rel="stylesheet" href="../style.css?v=1">
+<style>
+#view{top:0;bottom:0}
+.msg{bottom:calc(env(safe-area-inset-bottom) + 86px)}
+#meterW{position:fixed;left:50px;right:50px;bottom:calc(env(safe-area-inset-bottom) + 58px);height:6px;border-radius:3px;background:rgba(43,42,38,.12);z-index:4;opacity:0;transition:opacity .6s}
+#meterW.on{opacity:1}
+#meter{height:100%;width:0;border-radius:3px;background:var(--red)}
+.over{bottom:calc(env(safe-area-inset-bottom) + 18px)}
+#clearBox{top:calc(env(safe-area-inset-top) + 74px);bottom:auto}
+</style>
+</head><body>
+<div id="app">
+ <canvas id="cv"></canvas>
+ <div id="view"></div>
+ <div class="top"><div class="tag" id="tag"></div><div><button class="mini" id="retry">やりなおし</button><button class="mini" id="mute">音</button></div></div>
+ <div class="msg" id="msg"></div>
+ <div id="meterW"><div id="meter"></div></div>
+ <div class="over" id="clearBox" hidden><span class="stamp" id="stamp"></span></div>
+ <div class="over" id="nextBox" hidden><button class="btn" id="next">つぎへ</button></div>
+ <div class="ov" id="start"><h1>視点で<br>組み上がる</h1><p>空中にばらばらに浮いたかけら。<br>ゆびで回して、ひとつの形に見える角度をさがす。<br>かけらをつかむと、動かせる。</p><button class="btn" id="go">はじめる</button></div>
+ <div class="ov" id="result" hidden><h1>ぜんぶ組み上がった</h1><p id="resP"></p><button class="btn" id="again">もういちど</button></div>
+</div>
+<script src="../sfx.js?v=1"></script>
+<script type="importmap">{"imports":{"three":"../vendor/three.module.js"}}</script>
+<script type="module" src="game.js?v=1"></script>
+</body></html>
