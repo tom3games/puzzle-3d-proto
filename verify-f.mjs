@@ -55,13 +55,15 @@ for (const sz of SIZES) await t(`一画面 ${sz.width}x${sz.height}: はみ出�
   return { ratio: +ratio.toFixed(2) }
 })
 
-await t('通し: 3問を本物の指で解く（視点→組み上がり→手ではめる→クリア→結果）', async () => {
+await t('通し: 全問を本物の指で解く（視点→組み上がり→手ではめる→クリア→結果）', async () => {
   const p = await openPage(browser, URL0, SIZES[1])
   await tapEl(p, '#go'); await wait(500)
   const startDist = await p.evaluate(() => window.__f.dist()); expect(startDist >= 70, '開始時の距離 ' + startDist)
   // 山場の前: 少しずれた角度を1枚
   await p.screenshot({ path: ROOT + '/shots/f-01-scatter.png' })
-  for (let q = 0; q < 3; q++) {
+  const total = await p.evaluate(() => window.__f.total()), manualTries = []
+  for (let q = 0; q < total; q++) {
+    const mN = await p.evaluate(() => window.__f.manualN())
     // 近づく途中を撮る（Q1だけ）
     const n = await findView(p)
     expect(n >= 0, `Q${q + 1} 視点が合わなかった`)
@@ -70,18 +72,23 @@ await t('通し: 3問を本物の指で解く（視点→組み上がり→手�
     // 組み上がり待ち
     await p.waitForFunction(() => window.__f.phase !== 'snapping', null, { timeout: 8000 })
     let ph = await p.evaluate(() => window.__f.phase)
-    if (q === 2) {
+    if (mN > 0) {
       await p.waitForFunction(() => window.__f.phase === 'manual', null, { timeout: 8000 })
       await wait(700)
       await p.screenshot({ path: ROOT + '/shots/f-03-manual.png' })
-      for (let k = 0; k < 3; k++) {
-        const l = await p.evaluate(() => window.__f.looseXY()); expect(l.length > 0, 'かけらが無い')
-        const a = l[0]
-        await finger(p, [{ x: a.x, y: a.y }, { x: a.slot.x, y: a.slot.y }], { step: 10 })
-        await p.waitForFunction(n => window.__f.placed() >= n, k + 1, { timeout: 5000 }).catch(() => {})
-        if (k === 1) await p.screenshot({ path: ROOT + '/shots/f-04-manual-mid.png' })
+      for (let k = 0; k < mN; k++) {
+        // 人と同じく、はまらなければ運び直す（3回まで）。1回目で入った割合も数える
+        for (let tr = 0; tr < 3; tr++) {
+          const l = await p.evaluate(() => window.__f.looseXY()); expect(l.length > 0, 'かけらが無い')
+          const a = l[0]
+          await finger(p, [{ x: a.x, y: a.y }, { x: a.slot.x, y: a.slot.y }], { step: 10 })
+          const ok = await p.waitForFunction(n => window.__f.placed() >= n, k + 1, { timeout: 3000 }).then(() => true).catch(() => false)
+          manualTries.push(tr + 1); if (ok) break
+          await wait(400)
+        }
+        if (k === 1 && mN > 2) await p.screenshot({ path: ROOT + '/shots/f-04-manual-mid.png' })
       }
-      expect(await p.evaluate(() => window.__f.placed()) === 3, 'はめた数')
+      expect(await p.evaluate(() => window.__f.placed()) === mN, `Q${q + 1} はめた数`)
     }
     await p.waitForFunction(() => window.__f.phase === 'clear', null, { timeout: 8000 })
     await wait(600)
@@ -98,8 +105,11 @@ await t('通し: 3問を本物の指で解く（視点→組み上がり→手�
 })
 
 await t('開始の散らし: 何の形か分からない（シルエット重なり率 低・かけらは画面内）', async () => {
-  const lim = [0.3, 0.6, 0.6], out = []
-  for (const q of [1, 2, 3]) {
+  // お題は12個（2026-12-05 に9個足した）。ぶただけ厳しめ、ほかは 0.6 まで
+  const { F_MODELS } = await import('./models.js'), out = []
+  // かめは丸い甲羅がどの向きでも丸く見えるので、重なり率が上がりやすい（形は分からない）。0.7 まで
+  const lim = F_MODELS.map(m => m.id === 'pig' ? 0.3 : m.id === 'turtle' ? 0.7 : 0.6)
+  for (let q = 1; q <= F_MODELS.length; q++) {
     const p = await openPage(browser, URL0 + '?q=' + q, SIZES[1])
     await tapEl(p, '#go'); await wait(300)
     let mx = 0, mr = 1
@@ -141,8 +151,10 @@ await t('ランダム操作10秒: 勝手に完成しない（誤判定の確認�
   for (let i = 0; i < 25; i++) {
     const sx = 100 + Math.random() * 190, sy = 180 + Math.random() * 200
     await finger(p, [{ x: sx, y: sy }, { x: sx + (Math.random() - 0.5) * 240, y: sy + (Math.random() - 0.5) * 120 }], { step: 20 })
-    const d = await p.evaluate(() => window.__f.dist()), ph = await p.evaluate(() => window.__f.phase)
-    if (ph !== 'search' && d > 8) solvedEarly++
+    // 組み上がった瞬間の角度で見る（やさしいお題は、でたらめでも本当に合う事がある。その後の完成画面で回した分は数えない）
+    const ph = await p.evaluate(() => window.__f.phase), ld = await p.evaluate(() => window.__f.lockDist()), tol = await p.evaluate(() => window.__f.tol)
+    if (ph !== 'search' && !(ld <= tol + 0.5)) solvedEarly++
+    if (ph !== 'search') break
   }
   expect(solvedEarly === 0, '遠いのに完成')
   await p.context().close()

@@ -1,5 +1,5 @@
 import { THREE, D2R, clamp, lerp, smooth, easeOutBack, buildPiece, recenter, createStage, Orbit, dirOf, sfxInit, noZoom } from '../common.js'
-import { F_MODELS } from '../models.js'
+import { F_MODELS } from '../models.js?v=2'
 
 noZoom(); sfxInit()
 const $ = id => document.getElementById(id)
@@ -56,6 +56,16 @@ function loadQ(i) {
     if (score < best) { best = score; az = a; el = e }
   }
   if (az === undefined) { az = model.view.az + 120; el = 40 }
+  // 散らしたかけらが選んだ視点で画面の外に出たら、そのかけらだけ答えの位置へ寄せ直す（小さいかけらが遠くへ飛びすぎる。2026-12-05 ロケットのひれ・ロボットの腕）
+  for (let it = 0; it < 8; it++) {
+    const pr = projFrom(az, el, 'S'); let moved = false
+    pr.forEach((q, k) => {
+      const pc = Q.pcs[k]
+      if (Math.abs(q.x) < st.rect.w / 2 - 30 && Math.abs(q.y) < st.rect.h / 2 - 60) return
+      pc.s = 1 + (pc.s - 1) * 0.6; pc.S = C.clone().add(pc.T.clone().sub(C).multiplyScalar(pc.s)); pc.g.position.copy(pc.S); pc.g.scale.setScalar(pc.s); moved = true
+    })
+    if (!moved) break
+  }
   orbit.az = az; orbit.el = el; orbit.stop(); orbit.apply()
   S.phase = 'search'; S.t0 = performance.now(); S.clearAt = 0
   $('meterW').classList.remove('on'); $('clearBox').hidden = true; $('nextBox').hidden = true
@@ -104,6 +114,7 @@ function silIoU(az, el) {
 }
 
 function lock() {
+  S.lockDist = distNow()
   S.phase = 'snapping'; orbit.stop()
   setMsg('')
   // 外側のかけらから順に、加速しながら吸い寄せられて一斉にはまる
@@ -207,6 +218,8 @@ cv.addEventListener('pointerdown', e => {
 cv.addEventListener('pointermove', e => {
   if (!drag || drag.id !== e.pointerId) return
   if (drag.mode === 'orbit') {
+    // 組み上がっている間は、指が動いたままでもカメラを回さない（合った角度から外れて見えないように）
+    if (S.phase === 'snapping') return
     orbit.drag(e.clientX - drag.x, e.clientY - drag.y); drag.x = e.clientX; drag.y = e.clientY; drag.tm = performance.now()
   } else {
     const rc = st.ray(e.clientX, e.clientY), pt = new THREE.Vector3()
@@ -278,7 +291,7 @@ window.__f = {
   setCam(az, el) { orbit.az = az; orbit.el = el; orbit.stop(); orbit.apply() },
   looseXY: () => Q.pcs.filter(p => p.loose && !p.placed).map(p => ({ id: p.def.id, ...scr(p.g.position), slot: scr(p.T) })),
   pieceXY: i => scr(Q.pcs[i].g.position), slotXY: i => scr(Q.pcs[i].T),
-  placed: () => Q && Q.placedCount, count: () => Q && Q.pcs.length,
+  placed: () => Q && Q.placedCount, count: () => Q && Q.pcs.length, manualN: () => Q ? Q.model.manual.length : 0, lockDist: () => S.lockDist, total: () => F_MODELS.length,
   rect: () => st.rect,
 }
 window.__f.iou = () => silIoU(orbit.az, orbit.el); window.__f.scatter = () => scatterScore(orbit.az, orbit.el); window.__f.scatterAt = (a, e) => scatterScore(a, e); window.__f.ghostMat = ghostMat; window.__f.root = () => root
